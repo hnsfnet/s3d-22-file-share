@@ -7,6 +7,23 @@
     <p class="muted">拖拽文件到下方区域，或点击选择。单个文件不超过 100MB。</p>
   </div>
 
+  <div class="options">
+    <div class="opt-group">
+      <label class="opt-label">过期时间</label>
+      <div class="opt-chips" id="expiryChips">
+        <button type="button" class="chip" data-expiry="1h">1 小时</button>
+        <button type="button" class="chip" data-expiry="1d">1 天</button>
+        <button type="button" class="chip active" data-expiry="7d">7 天</button>
+        <button type="button" class="chip" data-expiry="30d">30 天</button>
+      </div>
+    </div>
+    <div class="opt-group">
+      <label class="opt-label" for="maxDownloads">下载次数限制</label>
+      <input id="maxDownloads" class="opt-input" type="number" min="1" step="1" placeholder="不限" inputmode="numeric">
+      <span class="opt-hint">留空表示不限次数</span>
+    </div>
+  </div>
+
   <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="选择文件上传">
     <svg class="dz-icon" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 13v8"/><path d="m8 17 4-4 4 4"/>
@@ -40,6 +57,15 @@
     </div>
     <a id="goDownload" class="btn btn-primary btn-block" href="#">前往下载页</a>
   </div>
+</section>
+
+<section class="card history-card">
+  <div class="history-head">
+    <h2 class="history-title">上传历史</h2>
+    <button id="clearHistory" class="btn btn-ghost btn-sm" type="button">清空</button>
+  </div>
+  <div id="historyList" class="history-list"></div>
+  <div id="historyEmpty" class="history-empty">暂无上传记录</div>
 </section>
 {% endblock %}
 {% block scripts %}

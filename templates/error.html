@@ -1,7 +1,15 @@
 {% extends 'base.html' %}
 {% block title %}无法访问 · 文件分享{% endblock %}
-{% set title_text = '分享码不存在' if type == 'not_found' else '文件已过期' %}
-{% set desc_text = '没有找到对应的分享码，请检查后重试。' if type == 'not_found' else '该文件已超过有效期，无法继续下载。' %}
+{% if type == 'download_limit' %}
+  {% set title_text = '下载次数已用完' %}
+  {% set desc_text = '该文件的下载次数已达到上限，无法继续下载。' %}
+{% elif type == 'expired' %}
+  {% set title_text = '文件已过期' %}
+  {% set desc_text = '该文件已超过有效期，无法继续下载。' %}
+{% else %}
+  {% set title_text = '分享码不存在' %}
+  {% set desc_text = '没有找到对应的分享码，请检查后重试。' %}
+{% endif %}
 {% block content %}
 <section class="card error-page">
   <div class="err-icon">

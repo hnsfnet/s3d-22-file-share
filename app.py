@@ -1,6 +1,8 @@
 import os
 import uuid
 import secrets
+import time
+import threading
 from datetime import datetime, timedelta
 
 from flask import (
@@ -9,7 +11,8 @@ from flask import (
 
 from config import (
     UPLOAD_FOLDER, MAX_FILE_SIZE, MAX_CONTENT_LENGTH,
-    EXPIRY_DAYS, SHARE_CODE_LENGTH, SHARE_CODE_CHARS,
+    SHARE_CODE_LENGTH, SHARE_CODE_CHARS,
+    EXPIRY_OPTIONS, DEFAULT_EXPIRY, CLEANUP_INTERVAL,
 )
 import db
 
@@ -63,6 +66,32 @@ def is_expired(row):
     return datetime.now() > datetime.strptime(row['expires_at'], TIME_FMT)
 
 
+def parse_expiry(key):
+    if key not in EXPIRY_OPTIONS:
+        key = DEFAULT_EXPIRY
+    return EXPIRY_OPTIONS[key]
+
+
+def parse_max_downloads(value):
+    if value is None:
+        return 0
+    value = str(value).strip()
+    if value == '' or value == '0':
+        return 0
+    try:
+        n = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return n if n > 0 else 0
+
+
+def is_download_limit_reached(row):
+    max_dl = row['max_downloads'] or 0
+    if max_dl == 0:
+        return False
+    return row['download_count'] >= max_dl
+
+
 @app.route('/')
 def index():
     return render_template('upload.html')
@@ -80,6 +109,10 @@ def upload():
 
     if file.content_length and file.content_length > MAX_FILE_SIZE:
         return jsonify(success=False, error='文件超过 100MB 限制'), 413
+
+    expiry_key = (request.form.get('expiry') or DEFAULT_EXPIRY).strip()
+    expiry_seconds = parse_expiry(expiry_key)
+    max_downloads = parse_max_downloads(request.form.get('max_downloads'))
 
     code = generate_share_code()
     storage_name = code + '_' + uuid.uuid4().hex
@@ -99,15 +132,17 @@ def upload():
         ), 413
 
     now = datetime.now()
-    expires = now + timedelta(days=EXPIRY_DAYS)
+    expires = now + timedelta(seconds=expiry_seconds)
     conn = db.get_db()
     try:
         conn.execute(
             'INSERT INTO files '
-            '(original_name, storage_name, size, share_code, upload_time, expires_at) '
-            'VALUES (?,?,?,?,?,?)',
+            '(original_name, storage_name, size, share_code, upload_time, '
+            'expires_at, expiry_key, max_downloads, download_count) '
+            'VALUES (?,?,?,?,?,?,?,?,0)',
             (original, storage_name, actual_size, code,
-             now.strftime(TIME_FMT), expires.strftime(TIME_FMT)),
+             now.strftime(TIME_FMT), expires.strftime(TIME_FMT),
+             expiry_key, max_downloads),
         )
         conn.commit()
     finally:
@@ -117,6 +152,9 @@ def upload():
     return jsonify(
         success=True, code=code, link=link,
         filename=original, size=actual_size,
+        expires_at=expires.strftime(TIME_FMT),
+        max_downloads=None if max_downloads == 0 else max_downloads,
+        expiry=expiry_key,
     )
 
 
@@ -132,6 +170,9 @@ def file_info(code):
         return jsonify(success=False, error='分享码不存在或文件已过期'), 404
     if is_expired(row):
         return jsonify(success=False, error='文件已过期'), 404
+    max_dl = row['max_downloads'] or 0
+    dl_count = row['download_count'] or 0
+    remaining = None if max_dl == 0 else max(0, max_dl - dl_count)
     return jsonify(
         success=True,
         code=row['share_code'],
@@ -139,6 +180,9 @@ def file_info(code):
         size=row['size'],
         upload_time=row['upload_time'],
         expires_at=row['expires_at'],
+        max_downloads=None if max_dl == 0 else max_dl,
+        download_count=dl_count,
+        remaining=remaining,
     )
 
 
@@ -149,14 +193,67 @@ def download_file(code):
         return render_template('error.html', type='not_found'), 404
     if is_expired(row):
         return render_template('error.html', type='expired'), 404
+    if is_download_limit_reached(row):
+        return render_template('error.html', type='download_limit'), 404
     storage_path = os.path.join(UPLOAD_FOLDER, row['storage_name'])
     if not os.path.exists(storage_path):
         return render_template('error.html', type='not_found'), 404
+
+    conn = db.get_db()
+    try:
+        cur = conn.execute(
+            'UPDATE files SET download_count = download_count + 1 '
+            'WHERE id = ? AND '
+            '(max_downloads = 0 OR download_count < max_downloads)',
+            (row['id'],),
+        )
+        conn.commit()
+        if cur.rowcount == 0:
+            return render_template('error.html', type='download_limit'), 404
+    finally:
+        conn.close()
+
     return send_file(
         storage_path,
         as_attachment=True,
         download_name=row['original_name'],
     )
+
+
+def cleanup_expired_files():
+    conn = db.get_db()
+    try:
+        now_str = datetime.now().strftime(TIME_FMT)
+        rows = conn.execute(
+            'SELECT id, storage_name FROM files WHERE expires_at < ?',
+            (now_str,),
+        ).fetchall()
+        for r in rows:
+            path = os.path.join(UPLOAD_FOLDER, r['storage_name'])
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError:
+                pass
+        if rows:
+            conn.execute(
+                'DELETE FROM files WHERE expires_at < ?', (now_str,)
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def cleanup_loop():
+    while True:
+        try:
+            cleanup_expired_files()
+        except Exception:
+            pass
+        time.sleep(CLEANUP_INTERVAL)
+
+
+threading.Thread(target=cleanup_loop, daemon=True).start()
 
 
 @app.errorhandler(413)

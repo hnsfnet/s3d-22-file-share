@@ -23,8 +23,39 @@
     <main class="container">
       {% block content %}{% endblock %}
     </main>
-    <footer class="foot">简易文件分享服务 · 文件默认 7 天后过期</footer>
+    <footer class="foot">简易文件分享服务 · 支持自定义过期时间与下载次数</footer>
   </div>
+  <script>
+  window.FSH = (function () {
+    var KEY = 'fs_upload_history';
+    function load() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+      catch (e) { return []; }
+    }
+    function save(list) {
+      try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+    }
+    function add(item) {
+      var list = load();
+      list.unshift(item);
+      if (list.length > 10) list = list.slice(0, 10);
+      save(list);
+    }
+    function update(code, patch) {
+      var list = load();
+      var changed = false;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].code === code) {
+          for (var k in patch) { if (patch.hasOwnProperty(k)) list[i][k] = patch[k]; }
+          changed = true; break;
+        }
+      }
+      if (changed) save(list);
+    }
+    function clear() { save([]); }
+    return { load: load, add: add, update: update, clear: clear };
+  })();
+  </script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
