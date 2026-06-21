@@ -11,7 +11,7 @@ if os.path.exists(uploads_path):
         if os.path.isfile(p): os.remove(p)
 
 from app import app
-import app as app_module
+import share_utils
 import db
 
 client = app.test_client()
@@ -55,12 +55,12 @@ try:
 finally:
     conn.close()
 
-original_gen = app_module.generate_share_code
+original_gen = share_utils.generate_share_code
 call_count = [0]
 def mock_generate():
     call_count[0] += 1
     return code if call_count[0] == 1 else original_gen()
-app_module.generate_share_code = mock_generate
+share_utils.generate_share_code = mock_generate
 
 r = client.post('/api/upload',
     data={'file': (io.BytesIO(b'hello world content'), 'newfile.txt')},
@@ -72,7 +72,7 @@ check('upload success', r.status_code == 200 and d.get('success'), 'status=%d bo
 check('new code != COLLIDE', d.get('code') and d['code'].upper() != code, 'code=%s' % d.get('code'))
 check('generate called >1 times', call_count[0] > 1, 'calls=%d' % call_count[0])
 
-app_module.generate_share_code = original_gen
+share_utils.generate_share_code = original_gen
 
 print()
 print('=== 3. Chinese filename download ===')
