@@ -31,6 +31,10 @@
     clearError();
     resultCard.style.display = 'none';
     if (!file) return;
+    if (file.size === 0) {
+      showError('文件不能为空，请选择有内容的文件。');
+      return;
+    }
     if (file.size > MAX_SIZE) {
       showError('文件过大：' + humanSize(file.size) + '，单个文件不能超过 100MB。');
       return;

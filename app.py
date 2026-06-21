@@ -2,11 +2,13 @@ import os
 import uuid
 import secrets
 import time
+import sqlite3
 import threading
 from datetime import datetime, timedelta
+from urllib.parse import quote
 
 from flask import (
-    Flask, request, jsonify, render_template, send_file, url_for
+    Flask, request, jsonify, render_template, send_file, url_for, make_response
 )
 
 from config import (
@@ -33,6 +35,11 @@ def format_size(n):
             return '%.1f %s' % (size, unit)
         size /= 1024
     return '%.1f TB' % size
+
+
+def content_disposition_filename(filename):
+    safe = quote(filename, safe='')
+    return "attachment; filename=\"%s\"; filename*=UTF-8''%s" % (safe, safe)
 
 
 def generate_share_code():
@@ -121,6 +128,13 @@ def upload():
     file.save(storage_path)
     actual_size = os.path.getsize(storage_path)
 
+    if actual_size == 0:
+        try:
+            os.remove(storage_path)
+        except OSError:
+            pass
+        return jsonify(success=False, error='文件不能为空'), 400
+
     if actual_size > MAX_FILE_SIZE:
         try:
             os.remove(storage_path)
@@ -135,16 +149,34 @@ def upload():
     expires = now + timedelta(seconds=expiry_seconds)
     conn = db.get_db()
     try:
-        conn.execute(
-            'INSERT INTO files '
-            '(original_name, storage_name, size, share_code, upload_time, '
-            'expires_at, expiry_key, max_downloads, download_count) '
-            'VALUES (?,?,?,?,?,?,?,?,0)',
-            (original, storage_name, actual_size, code,
-             now.strftime(TIME_FMT), expires.strftime(TIME_FMT),
-             expiry_key, max_downloads),
-        )
-        conn.commit()
+        retries = 5
+        for attempt in range(retries):
+            try:
+                conn.execute(
+                    'INSERT INTO files '
+                    '(original_name, storage_name, size, share_code, upload_time, '
+                    'expires_at, expiry_key, max_downloads, download_count) '
+                    'VALUES (?,?,?,?,?,?,?,?,0)',
+                    (original, storage_name, actual_size, code,
+                     now.strftime(TIME_FMT), expires.strftime(TIME_FMT),
+                     expiry_key, max_downloads),
+                )
+                conn.commit()
+                break
+            except sqlite3.IntegrityError:
+                if attempt < retries - 1:
+                    code = generate_share_code()
+                    old_path = storage_path
+                    storage_name = code + '_' + uuid.uuid4().hex
+                    storage_path = os.path.join(UPLOAD_FOLDER, storage_name)
+                    try:
+                        os.rename(old_path, storage_path)
+                    except OSError:
+                        return jsonify(
+                            success=False, error='服务器繁忙，请重试'
+                        ), 500
+                else:
+                    raise
     finally:
         conn.close()
 
@@ -213,11 +245,14 @@ def download_file(code):
     finally:
         conn.close()
 
-    return send_file(
+    resp = make_response(send_file(
         storage_path,
-        as_attachment=True,
-        download_name=row['original_name'],
+        as_attachment=False,
+    ))
+    resp.headers['Content-Disposition'] = content_disposition_filename(
+        row['original_name']
     )
+    return resp
 
 
 def cleanup_expired_files():
