@@ -20,7 +20,9 @@ def file_info(code):
     if not row:
         return jsonify(success=False, error='分享码不存在或文件已过期'), 404
     if models.is_expired(row):
-        return jsonify(success=False, error='文件已过期'), 404
+        return jsonify(success=False, error='文件已过期'), 410
+    if models.is_download_limit_reached(row):
+        return jsonify(success=False, error='下载次数已用完'), 410
     max_dl = row['max_downloads'] or 0
     dl_count = row['download_count'] or 0
     remaining = None if max_dl == 0 else max(0, max_dl - dl_count)
@@ -43,15 +45,15 @@ def download_file(code):
     if not row:
         return render_template('error.html', type='not_found'), 404
     if models.is_expired(row):
-        return render_template('error.html', type='expired'), 404
+        return render_template('error.html', type='expired'), 410
     if models.is_download_limit_reached(row):
-        return render_template('error.html', type='download_limit'), 404
+        return render_template('error.html', type='download_limit'), 410
     storage_path = file_service.get_storage_path(row['storage_name'])
     if not file_service.storage_exists(row['storage_name']):
         return render_template('error.html', type='not_found'), 404
 
     if not models.increment_download_count(row['id']):
-        return render_template('error.html', type='download_limit'), 404
+        return render_template('error.html', type='download_limit'), 410
 
     resp = make_response(send_file(
         storage_path,
