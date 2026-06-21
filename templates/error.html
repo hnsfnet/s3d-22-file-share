@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}无法访问 · 文件分享{% endblock %}
+{% set title_text = '分享码不存在' if type == 'not_found' else '文件已过期' %}
+{% set desc_text = '没有找到对应的分享码，请检查后重试。' if type == 'not_found' else '该文件已超过有效期，无法继续下载。' %}
+{% block content %}
+<section class="card error-page">
+  <div class="err-icon">
+    <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+  </div>
+  <h1>{{ title_text }}</h1>
+  <p class="muted">{{ desc_text }}</p>
+  <a class="btn btn-primary" href="{{ url_for('download_page') }}">返回下载页</a>
+</section>
+{% endblock %}

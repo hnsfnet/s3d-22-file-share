@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}上传文件 · 文件分享{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="head">
+    <h1>上传文件</h1>
+    <p class="muted">拖拽文件到下方区域，或点击选择。单个文件不超过 100MB。</p>
+  </div>
+
+  <div id="dropZone" class="dropzone" tabindex="0" role="button" aria-label="选择文件上传">
+    <svg class="dz-icon" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 13v8"/><path d="m8 17 4-4 4 4"/>
+      <path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/>
+    </svg>
+    <p class="dz-title">把文件拖到此处</p>
+    <p class="dz-sub">或点击选择文件 · 上限 100MB</p>
+    <input id="fileInput" type="file" hidden>
+  </div>
+
+  <div id="progressWrap" class="progress-wrap" style="display:none">
+    <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+    <div id="progressText" class="progress-text">0%</div>
+  </div>
+
+  <div id="errorMsg" class="error" style="display:none"></div>
+
+  <div id="resultCard" class="result" style="display:none">
+    <div class="result-badge">上传成功</div>
+    <div class="share-row">
+      <span class="share-label">分享码</span>
+      <span id="shareCode" class="share-code"></span>
+    </div>
+    <div class="link-row">
+      <input id="shareLink" class="link-input" readonly>
+      <button id="copyBtn" class="btn btn-ghost" type="button">复制链接</button>
+    </div>
+    <div class="meta-row">
+      <span id="fileName" class="meta-name"></span>
+      <span id="fileSize" class="meta-size"></span>
+    </div>
+    <a id="goDownload" class="btn btn-primary btn-block" href="#">前往下载页</a>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+{% endblock %}

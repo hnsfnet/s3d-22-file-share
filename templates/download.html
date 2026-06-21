@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}下载文件 · 文件分享{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="head">
+    <h1>下载文件</h1>
+    <p class="muted">输入 8 位分享码即可查看并下载文件。</p>
+  </div>
+
+  <div class="code-row">
+    <input id="codeInput" class="code-input" maxlength="8" placeholder="输入分享码" value="{{ code }}" autocomplete="off" spellcheck="false">
+    <button id="queryBtn" class="btn btn-primary" type="button">查询</button>
+  </div>
+
+  <div id="errorMsg" class="error" style="display:none"></div>
+
+  <div id="infoCard" class="info" style="display:none">
+    <div class="info-head">
+      <div class="info-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+        </svg>
+      </div>
+      <div class="info-name">
+        <div id="fileName" class="info-filename"></div>
+        <div class="info-sub"><span id="fileSize"></span> · 上传于 <span id="uploadTime"></span></div>
+      </div>
+    </div>
+    <div class="info-expire">有效期至 <span id="expiresAt"></span></div>
+    <button id="dlBtn" class="btn btn-primary btn-block" type="button">下载文件</button>
+    <div id="progressWrap" class="progress-wrap" style="display:none">
+      <div class="progress"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="progressText" class="progress-text">0%</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/download.js') }}"></script>
+{% endblock %}
